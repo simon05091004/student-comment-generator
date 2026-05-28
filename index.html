@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>六年級學生評語產生器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- Firebase SDK (compat v10) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f7f5f0;--bg2:#ffffff;--bg3:#f0ede8;
+  --bd:#e4dfd7;
+  --t1:#1a1814;--t2:#5a5650;--t3:#9a948e;
+  --g:#3B6D11;--gl:#EAF3DE;--gm:#C0DD97;--gd:#27500A;
+  --b:#185FA5;--bl:#E6F1FB;--bm:#B5D4F4;--bd3:#0C447C;
+  --am:#FAC775;--al:#FAEEDA;--ad:#633806;
+  --fb:#FF6D00;--fbl:#FFF3E0;--fbm:#FFCC80;--fbd:#BF360C;
+  --r:10px;--rl:14px;--rm:7px;
+}
+html,body{height:100%;font-family:'Noto Serif TC',serif;background:var(--bg);color:var(--t1);font-size:15px}
+button{font-family:'Noto Serif TC',serif;cursor:pointer}
+textarea,input,select{font-family:'Noto Serif TC',serif}
+
+/* ── 頂部導航 ── */
+#header{background:var(--bg2);border-bottom:0.5px solid var(--bd);padding:13px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+.hlogo{width:34px;height:34px;border-radius:8px;background:var(--g);display:flex;align-items:center;justify-content:center;color:#EAF3DE;font-size:17px;flex-shrink:0}
+.htitle{font-weight:700;font-size:15px;color:var(--t1);line-height:1.2}
+.hsub{font-size:11px;color:var(--t2)}
+.hf{flex:1}
+#sync-badge{font-size:11px;padding:3px 9px;border-radius:20px;border:0.5px solid;white-space:nowrap;transition:all .3s}
+.sync-local{background:var(--bg3);border-color:var(--bd);color:var(--t2)}
+.sync-ok{background:var(--gl);border-color:var(--gm);color:var(--gd)}
+.sync-ing{background:var(--bl);border-color:var(--bm);color:var(--bd3)}
+.sync-err{background:#fff0f0;border-color:#f0b8b8;color:#8b1a1a}
+.nav-area{display:flex;gap:5px;flex-wrap:wrap}
+.nav-btn{padding:5px 9px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:12px;display:flex;align-items:center;gap:3px;transition:all .15s}
+.nav-btn.active{border-color:var(--g);background:var(--gl);color:var(--g)}
+.nav-btn:hover:not(.active){background:var(--bg3)}
+
+/* ── 通用卡片 ── */
+.card{background:var(--bg2);border:0.5px solid var(--bd);border-radius:var(--rl);padding:14px 18px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.card-label{font-size:12px;color:var(--t2);font-weight:500;margin-bottom:10px;display:flex;align-items:center;gap:5px}
+.pill{padding:4px 12px;border-radius:20px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+.pill-g{background:var(--gl);border:0.5px solid var(--gm);color:var(--gd)}
+.pill-b{background:var(--bl);border:0.5px solid var(--bm);color:var(--bd3)}
+.pill-a{background:var(--al);border:0.5px solid var(--am);color:var(--ad)}
+
+/* ── 按鈕網格 ── */
+.cls-grid{display:flex;flex-wrap:wrap;gap:5px}
+.cls-btn{width:34px;height:34px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t1);font-size:13px;transition:all .15s;line-height:1}
+.cls-btn.active{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:500}
+.cls-btn:hover:not(.active){background:var(--bg3)}
+.seat-btn{width:30px;height:30px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t1);font-size:11px;transition:all .15s;line-height:1}
+.seat-btn.active{border-color:var(--b);background:var(--bl);color:var(--bd3);font-weight:500}
+.seat-btn:hover:not(.active){background:var(--bg3)}
+
+/* ── 主按鈕 ── */
+.btn-main{width:100%;padding:11px;border-radius:var(--rm);border:none;background:var(--g);color:#EAF3DE;font-size:14px;font-weight:500;letter-spacing:.05em;transition:all .15s}
+.btn-main:hover:not(:disabled){background:#2e5a0d}
+.btn-main:disabled{background:var(--bg3);color:var(--t3);cursor:not-allowed}
+.btn-save{width:100%;padding:10px;border-radius:var(--rm);border:0.5px solid;font-size:13px;font-weight:500;transition:all .15s;margin-top:9px}
+.btn-save.unsaved{border-color:var(--b);background:var(--bl);color:var(--bd3)}
+.btn-save.unsaved:hover{background:#d0e8f8}
+.btn-save.saved{border-color:var(--gm);background:var(--gl);color:var(--gd);cursor:default}
+
+/* ── Textarea / Input ── */
+.ta{width:100%;border:0.5px solid var(--bd);border-radius:var(--rm);padding:9px 11px;font-size:14px;color:var(--t1);background:var(--bg3);resize:vertical;line-height:1.75;transition:border-color .2s;outline:none}
+.ta:focus{border-color:var(--g)}
+.inp{width:100%;border:0.5px solid var(--bd);border-radius:var(--rm);padding:8px 11px;font-size:13px;color:var(--t1);background:var(--bg3);outline:none;transition:border-color .2s}
+.inp:focus{border-color:var(--g)}
+
+/* ── API Key Panel ── */
+#api-panel{background:#fff8e8;border:1px solid #f5d87e;border-radius:var(--rl);padding:13px 16px;margin-bottom:12px;font-size:13px}
+#api-panel .ap-title{font-weight:700;color:#854d0e;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+#api-panel .ap-note{color:#92400e;font-size:11.5px;line-height:1.65;margin-bottom:10px}
+.api-input-row{display:flex;gap:8px}
+.api-inp{flex:1;padding:9px 12px;border:1px solid #f5d87e;border-radius:var(--rm);font-size:13px;background:#fffdf5;outline:none;color:var(--t1)}
+.api-inp:focus{border-color:var(--g)}
+.api-save-btn{padding:9px 16px;background:var(--g);color:#EAF3DE;border:none;border-radius:var(--rm);font-size:13px;white-space:nowrap}
+.api-status{font-size:11px;margin-top:6px}
+
+/* ── Firebase Panel ── */
+#fb-panel{background:var(--fbl);border:1px solid var(--fbm);border-radius:var(--rl);padding:13px 16px;margin-bottom:12px;font-size:13px}
+.fb-title{font-weight:700;color:var(--fbd);margin-bottom:4px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.fb-toggle{font-size:11px;background:none;border:none;color:var(--fb);cursor:pointer;padding:0;font-family:'Noto Serif TC',serif}
+.fb-body{margin-top:8px}
+.fb-note{color:#7a3e15;font-size:11.5px;line-height:1.65;margin-bottom:10px}
+.fb-note a{color:var(--fb)}
+.fb-row{display:flex;gap:8px;margin-bottom:8px}
+.fb-inp{flex:1;padding:8px 12px;border:1px solid var(--fbm);border-radius:var(--rm);font-size:12px;background:#fffdf8;outline:none;color:var(--t1)}
+.fb-inp:focus{border-color:var(--fb)}
+.fb-btn{padding:8px 14px;background:var(--fb);color:#fff;border:none;border-radius:var(--rm);font-size:12px;white-space:nowrap;font-family:'Noto Serif TC',serif}
+.fb-btn:hover{background:#e65100}
+.fb-btn-sec{padding:8px 14px;background:var(--fbl);color:var(--fbd);border:1px solid var(--fbm);border-radius:var(--rm);font-size:12px;white-space:nowrap;font-family:'Noto Serif TC',serif}
+.fb-status{font-size:11px;margin-top:4px}
+.fb-steps{margin-top:10px;border-top:0.5px solid var(--fbm);padding-top:10px}
+.fb-step{display:flex;gap:7px;align-items:flex-start;margin-bottom:5px;font-size:11.5px;color:#7a3e15;line-height:1.5}
+.fb-step-n{width:17px;height:17px;border-radius:9px;background:var(--fb);color:#fff;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.fb-config-ta{width:100%;min-height:90px;padding:8px 10px;border:1px solid var(--fbm);border-radius:var(--rm);font-size:11px;font-family:monospace;background:#fffdf8;color:var(--t1);resize:vertical;outline:none;line-height:1.5}
+.fb-config-ta:focus{border-color:var(--fb)}
+
+/* ── 評語卡 ── */
+.comment-card{background:var(--bg2);border-radius:var(--rl);padding:14px 18px;border:0.5px solid var(--gm)}
+.comment-card.warn{border-color:var(--am)}
+.cc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.cc-top span:first-child{font-size:12px;color:var(--t2);font-weight:500}
+.char-badge{font-size:11px;padding:2px 9px;border-radius:20px;border:0.5px solid}
+.char-ok{background:var(--gl);color:var(--gd);border-color:var(--gm)}
+.char-warn{background:var(--al);color:var(--ad);border-color:var(--am)}
+
+/* ── 總覽 ── */
+.list-class-hd{font-size:13px;font-weight:600;color:var(--g);margin-bottom:7px;border-left:3px solid var(--gm);padding-left:10px}
+.stu-card{background:var(--bg2);border:0.5px solid var(--bd);border-radius:var(--rm);padding:11px 15px;display:flex;gap:10px;align-items:flex-start;margin-bottom:7px}
+.stu-num{width:30px;height:30px;border-radius:7px;background:var(--bl);border:0.5px solid var(--bm);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--b);font-weight:600;flex-shrink:0}
+.stu-traits{font-size:12px;color:var(--t2);margin-bottom:3px}
+.stu-comment{font-size:13px;color:var(--t1);line-height:1.7}
+.stu-cc{font-size:10px;color:var(--t3);margin-top:3px}
+
+/* ── 匯出 ── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-box{border-radius:var(--rm);padding:12px 14px;border:0.5px solid}
+.stat-box .sv{font-size:20px;font-weight:700;margin-top:4px}
+.exp-cls-wrap{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.exp-cls-btn{padding:7px 14px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:13px;transition:all .15s}
+.exp-cls-btn.active{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:500}
+.exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.exp-btn{padding:18px 14px;border-radius:var(--rl);cursor:pointer;text-align:center;transition:all .2s;border:none;background:none;width:100%}
+.exp-btn:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1)}
+.exp-ej{border:0.5px solid var(--gm)!important;background:var(--gl)!important;color:#173404}
+.exp-ew{border:0.5px solid var(--bm)!important;background:var(--bl)!important;color:#042C53}
+.exp-icon{font-size:28px;margin-bottom:6px}
+.exp-ttl{font-size:14px;font-weight:600;margin-bottom:3px}
+.exp-sub{font-size:11px;margin-bottom:8px}
+.exp-dl{padding:4px 10px;border-radius:20px;font-size:11px;transition:all .3s;display:inline-block}
+.fmt-note{font-size:11.5px;line-height:1.6;color:var(--t2);margin-bottom:6px}
+.fmt-note b{color:var(--t1)}
+
+/* ── 確認對話框 ── */
+#confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+#confirm-overlay.show{display:flex}
+.confirm-box{background:var(--bg2);border-radius:var(--rl);padding:22px 20px;max-width:320px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,.18)}
+.confirm-title{font-size:15px;font-weight:700;color:var(--t1);margin-bottom:8px}
+.confirm-msg{font-size:13px;color:var(--t2);line-height:1.65;margin-bottom:18px;white-space:pre-wrap}
+.confirm-btns{display:flex;gap:8px}
+.confirm-cancel{flex:1;padding:9px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:13px;font-family:'Noto Serif TC',serif;cursor:pointer}
+.confirm-ok{flex:1;padding:9px;border-radius:var(--rm);border:none;background:#c0392b;color:#fff;font-size:13px;font-weight:500;font-family:'Noto Serif TC',serif;cursor:pointer}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--t1);color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;z-index:300;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── 空態 ── */
+.empty{text-align:center;padding:48px 20px;color:var(--t2);font-size:14px}
+
+/* ── QR ── */
+.qr-url{font-size:10px;color:var(--t3);word-break:break-all;padding:7px 10px;background:var(--bg3);border-radius:var(--rm);font-family:monospace;margin-bottom:12px}
+.step-item{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12px;color:var(--t2)}
+.step-num{width:18px;height:18px;border-radius:9px;background:var(--gl);color:var(--gd);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+
+/* ── Loading ── */
+.dots::after{content:'...';animation:dots 1.2s infinite}
+@keyframes dots{0%{content:'...'}33%{content:'.'}66%{content:'..'}100%{content:'...'}}
+.spin{display:inline-block;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Views ── */
+.view{display:none}.view.active{display:block}
+.view-body{max-width:600px;margin:0 auto;padding:16px 14px}
+.view-body.wide{max-width:700px}
+
+@media(max-width:420px){
+  .exp-grid{grid-template-columns:1fr}
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .nav-area{gap:3px}.nav-btn{padding:5px 7px;font-size:11px}
+  #sync-badge{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="toast"></div>
+
+<div id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirm-title">確認操作</div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" onclick="closeConfirm()">取消</button>
+      <button class="confirm-ok" id="confirm-ok-btn">確認</button>
+    </div>
+  </div>
+</div>
+
+<!-- 頂部導航 -->
+<div id="header">
+  <div class="hlogo">✏</div>
+  <div class="hf">
+    <div class="htitle">六年級學生評語產生器</div>
+    <div class="hsub">AI 自動生成 30～50 字正面評語</div>
+  </div>
+  <span id="sync-badge" class="sync-local">⬡ 本機模式</span>
+  <div class="nav-area">
+    <button class="nav-btn active" data-view="editor" onclick="switchView('editor')">✎ 輸入</button>
+    <button class="nav-btn" data-view="list" onclick="switchView('list')">☰ 總覽</button>
+    <button class="nav-btn" data-view="export" onclick="switchView('export')">↓ 匯出</button>
+    <button class="nav-btn" data-view="qr" onclick="switchView('qr')">◈ 分享</button>
+  </div>
+</div>
+
+<!-- ══ 輸入頁 ══ -->
+<div id="v-editor" class="view active">
+  <div class="view-body">
+
+    <!-- Anthropic API Key -->
+    <div id="api-panel">
+      <div class="ap-title">🔑 Anthropic API 金鑰</div>
+      <div class="ap-note">需輸入您的 API Key 來生成評語（存於本機，不上傳）。<br>
+        可至 <a href="https://console.anthropic.com/keys" target="_blank" style="color:#b45309">console.anthropic.com</a> 取得。</div>
+      <div class="api-input-row">
+        <input class="api-inp" id="api-inp" type="password" placeholder="sk-ant-api03-…">
+        <button class="api-save-btn" onclick="saveApiKey()">儲存</button>
+      </div>
+      <div id="api-status" class="api-status"></div>
+    </div>
+
+    <!-- Firebase 設定 -->
+    <div id="fb-panel">
+      <div class="fb-title">
+        <span>🔥 Firebase 雲端同步</span>
+        <button class="fb-toggle" id="fb-toggle-btn" onclick="toggleFbPanel()">▼ 展開設定</button>
+      </div>
+      <div id="fb-status-line" style="font-size:11.5px;color:var(--fbd);margin-top:4px">尚未連線，資料存於本機</div>
+      <div id="fb-body" class="fb-body" style="display:none">
+        <div class="fb-note">
+          將評語同步至 Firebase Firestore，可跨裝置使用。<br>
+          需先建立免費 Firebase 專案：<a href="https://console.firebase.google.com/" target="_blank">console.firebase.google.com</a>
+        </div>
+
+        <div class="fb-steps">
+          <div style="font-size:11px;font-weight:600;color:var(--fbd);margin-bottom:6px">設定步驟</div>
+          <div class="fb-step"><span class="fb-step-n">1</span>建立 Firebase 專案（免費方案即可）</div>
+          <div class="fb-step"><span class="fb-step-n">2</span>啟用 Firestore Database（選 Native mode）</div>
+          <div class="fb-step"><span class="fb-step-n">3</span>規則設為：<code style="background:#fff3e0;padding:1px 5px;border-radius:3px;font-size:10px">allow read, write: if true;</code></div>
+          <div class="fb-step"><span class="fb-step-n">4</span>專案設定 → 新增網頁應用程式，複製 firebaseConfig</div>
+          <div class="fb-step"><span class="fb-step-n">5</span>將 firebaseConfig 物件貼至下方並儲存</div>
+        </div>
+
+        <div style="margin-top:10px">
+          <div style="font-size:11px;color:var(--fbd);margin-bottom:5px">firebaseConfig（貼上整個物件）</div>
+          <textarea class="fb-config-ta" id="fb-config-ta" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "你的專案.firebaseapp.com",
+  "projectId": "你的專案-id",
+  "storageBucket": "你的專案.appspot.com",
+  "messagingSenderId": "123456789",
+  "appId": "1:123456789:web:abc123"
+}'></textarea>
+        </div>
+
+        <div style="margin-top:8px">
+          <div style="font-size:11px;color:var(--fbd);margin-bottom:5px">資料集合名稱（建議用學年區分，如：grade6_113）</div>
+          <div class="fb-row">
+            <input class="fb-inp" id="fb-collection-inp" type="text" placeholder="grade6_comments" value="">
+            <button class="fb-btn" onclick="saveFbConfig()">連線</button>
+            <button class="fb-btn-sec" onclick="clearFbConfig()">斷線</button>
+          </div>
+        </div>
+        <div id="fb-conn-status" class="fb-status"></div>
+      </div>
+    </div>
+
+    <!-- 班級座號 -->
+    <div class="card">
+      <div class="card-label">選擇班級與座號</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+          <div style="font-size:11px;color:var(--t2);margin-bottom:6px">班級</div>
+          <div class="cls-grid" id="cls-grid"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--t2);margin-bottom:6px">座號</div>
+          <div class="cls-grid" id="seat-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 目前學生 badge -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <span class="pill pill-g" id="cur-stu">六年 1 班　第 1 號</span>
+      <span class="pill pill-b" id="saved-badge" style="display:none">✓ 已儲存</span>
+      <span class="pill pill-a" id="cloud-badge" style="display:none">☁ 雲端</span>
+    </div>
+
+    <!-- 特質輸入 -->
+    <div class="card">
+      <div class="card-label">學生特質描述</div>
+      <textarea class="ta" id="traits-ta" rows="4"
+        placeholder="例：認真負責，樂於助人，個性開朗活潑，在班上深受同學喜愛…"></textarea>
+      <button class="btn-main" id="gen-btn" onclick="handleGenerate()" style="margin-top:9px">✦ 生成評語</button>
+    </div>
+
+    <!-- 評語結果 -->
+    <div id="comment-box" style="display:none">
+      <div class="comment-card" id="comment-card">
+        <div class="cc-top">
+          <span>生成評語</span>
+          <span class="char-badge" id="char-badge">0 字</span>
+        </div>
+        <textarea class="ta" id="comment-ta" rows="5" style="line-height:1.85" oninput="onCommentInput()"></textarea>
+        <button class="btn-save unsaved" id="save-btn" onclick="handleSave()">↑ 儲存評語</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ 總覽頁 ══ -->
+<div id="v-list" class="view">
+  <div class="view-body wide">
+    <div id="list-body"><div class="empty">載入中…</div></div>
+  </div>
+</div>
+
+<!-- ══ 匯出頁 ══ -->
+<div id="v-export" class="view">
+  <div class="view-body">
+    <div id="export-body"><div class="empty">載入中…</div></div>
+  </div>
+</div>
+
+<!-- ══ QR 分享頁 ══ -->
+<div id="v-qr" class="view">
+  <div class="view-body" style="max-width:400px;text-align:center">
+    <div class="card">
+      <div style="font-size:15px;font-weight:600;margin-bottom:4px">掃描 QR Code 進入</div>
+      <div style="font-size:12px;color:var(--t2);margin-bottom:16px">分享此工具給其他老師，設定相同 Firebase 即可共用資料</div>
+      <div style="display:flex;justify-content:center;margin-bottom:14px">
+        <img id="qr-img" src="" alt="QR" style="width:200px;height:200px;border-radius:8px">
+      </div>
+      <div class="qr-url" id="qr-url"></div>
+      <button onclick="copyUrl()" style="width:100%;padding:9px;border-radius:var(--rm);border:0.5px solid var(--bm);background:var(--bl);color:var(--bd3);font-size:13px;font-family:'Noto Serif TC',serif">複製網址</button>
+    </div>
+    <div class="card" style="text-align:left">
+      <div style="font-size:12px;font-weight:500;margin-bottom:8px">使用說明</div>
+      <div id="steps-list"></div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="json-file-input" accept=".json" style="display:none" onchange="handleJsonImport(event)">
+
+<script>
+// ══════════════════════════════════════════
+//  常數
+// ══════════════════════════════════════════
+const CLASSES = Array.from({length:10},(_,i)=>i+1);
+const SEATS   = Array.from({length:27},(_,i)=>i+1);
+const SK  = (c,s) => `student:${c}:${s}`;
+const API_KEY_STORE  = 'anthropic_api_key';
+const FB_CONFIG_STORE = 'firebase_config_json';
+const FB_COLL_STORE   = 'firebase_collection';
+const STEPS = [
+  '選擇班級（1–10 班）',
+  '選擇學生座號（1–27 號）',
+  '輸入學生特質關鍵詞',
+  '點擊「生成評語」取得 AI 評語',
+  '確認後點「儲存」，自動同步至 Firebase',
+  '「匯出」頁可下載 Word / Excel'
+];
+
+// ══════════════════════════════════════════
+//  狀態
+// ══════════════════════════════════════════
+let curCls=1, curSeat=1, isSaved=false, exportCls=0;
+let confirmCallback=null;
+let db=null, fbReady=false, fbCollection='grade6_comments';
+let fbPanelOpen=false;
+
+// ══════════════════════════════════════════
+//  初始化
+// ══════════════════════════════════════════
+window.addEventListener('load',()=>{
+  buildGrids();
+  buildSteps();
+  loadApiKeyUI();
+  initFbFromStorage();
+  loadStudent(1,1);
+  setQR();
+});
+
+function buildGrids(){
+  const cg=document.getElementById('cls-grid');
+  CLASSES.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='cls-btn'+(c===1?' active':'');
+    b.textContent=c; b.dataset.c=c;
+    b.onclick=()=>selectCls(c);
+    cg.appendChild(b);
+  });
+  const sg=document.getElementById('seat-grid');
+  SEATS.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='seat-btn'+(s===1?' active':'');
+    b.textContent=s; b.dataset.s=s;
+    b.onclick=()=>selectSeat(s);
+    sg.appendChild(b);
+  });
+}
+function buildSteps(){
+  document.getElementById('steps-list').innerHTML=
+    STEPS.map((t,i)=>`<div class="step-item"><span class="step-num">${i+1}</span>${t}</div>`).join('');
+}
+
+// ══════════════════════════════════════════
+//  班級 / 座號選擇
+// ══════════════════════════════════════════
+function selectCls(c){
+  curCls=c;
+  document.querySelectorAll('.cls-btn').forEach(b=>b.classList.toggle('active',+b.dataset.c===c));
+  updateCurBadge(); loadStudent(curCls,curSeat);
+}
+function selectSeat(s){
+  curSeat=s;
+  document.querySelectorAll('.seat-btn').forEach(b=>b.classList.toggle('active',+b.dataset.s===s));
+  updateCurBadge(); loadStudent(curCls,curSeat);
+}
+function updateCurBadge(){
+  document.getElementById('cur-stu').textContent=`六年 ${curCls} 班　第 ${curSeat} 號`;
+}
+
+// ══════════════════════════════════════════
+//  本機資料 (localStorage)
+// ══════════════════════════════════════════
+function getLocal(c,s){ try{const v=localStorage.getItem(SK(c,s));return v?JSON.parse(v):null;}catch{return null;} }
+function setLocal(c,s,data){ localStorage.setItem(SK(c,s),JSON.stringify({...data,savedAt:new Date().toISOString()})); }
+function getAllLocal(){
+  const res={};
+  CLASSES.forEach(c=>SEATS.forEach(s=>{
+    const d=getLocal(c,s); if(d){if(!res[c])res[c]={};res[c][s]=d;}
+  }));
+  return res;
+}
+
+// ══════════════════════════════════════════
+//  Firebase Firestore
+// ══════════════════════════════════════════
+function docId(c,s){ return `c${c}_s${s}`; }
+
+function initFbFromStorage(){
+  const raw=localStorage.getItem(FB_CONFIG_STORE);
+  const coll=localStorage.getItem(FB_COLL_STORE)||'grade6_comments';
+  fbCollection=coll;
+  document.getElementById('fb-collection-inp').value=coll;
+  if(raw){
+    document.getElementById('fb-config-ta').value=raw;
+    try{ connectFirebase(JSON.parse(raw),coll,false); }catch(e){ setFbStatus('設定格式錯誤，請重新貼上','err'); }
+  }
+}
+
+function toggleFbPanel(){
+  fbPanelOpen=!fbPanelOpen;
+  document.getElementById('fb-body').style.display=fbPanelOpen?'block':'none';
+  document.getElementById('fb-toggle-btn').textContent=fbPanelOpen?'▲ 收起':'▼ 展開設定';
+}
+
+function saveFbConfig(){
+  const raw=document.getElementById('fb-config-ta').value.trim();
+  const coll=document.getElementById('fb-collection-inp').value.trim()||'grade6_comments';
+  if(!raw){ setFbStatus('請貼上 firebaseConfig 物件','err'); return; }
+  let cfg;
+  try{
+    // 支援 JS 物件格式（key 不加引號）→ 轉成 JSON
+    const jsonStr=raw.replace(/^\s*const\s+\w+\s*=\s*/,'').replace(/;?\s*$/,'')
+      .replace(/([{,]\s*)(\w+)(\s*:)/g,'$1"$2"$3').replace(/'/g,'"');
+    cfg=JSON.parse(jsonStr);
+  }catch(e){ setFbStatus('格式解析錯誤，請確認是完整的 {} 物件','err'); return; }
+  localStorage.setItem(FB_CONFIG_STORE, JSON.stringify(cfg));
+  localStorage.setItem(FB_COLL_STORE, coll);
+  fbCollection=coll;
+  connectFirebase(cfg,coll,true);
+}
+
+function connectFirebase(cfg,coll,showMsg){
+  try{
+    // 清除舊 app
+    if(firebase.apps.length){ firebase.apps.forEach(a=>a.delete()); }
+    firebase.initializeApp(cfg);
+    db=firebase.firestore();
+    fbReady=true;
+    fbCollection=coll;
+    setSyncBadge('ok');
+    setFbStatusLine(`🟢 已連線｜集合：${coll}`);
+    setFbStatus('連線成功！正在測試寫入…','ok');
+    // 測試連線
+    db.collection(coll).doc('__ping__').set({t:Date.now()})
+      .then(()=>{ if(showMsg){ setFbStatus('✓ 連線並寫入測試成功','ok'); showToast('🔥 Firebase 連線成功！'); } })
+      .catch(e=>{ setFbStatus('⚠ 連線成功但寫入失敗：'+e.message+'\n請確認 Firestore 規則已設為 allow read, write: if true','err'); });
+  }catch(e){
+    fbReady=false; db=null;
+    setSyncBadge('err');
+    setFbStatus('連線失敗：'+e.message,'err');
+  }
+}
+
+function clearFbConfig(){
+  showConfirm('斷線確認','確定要斷開 Firebase 連線？\n資料仍保存於本機 localStorage。',()=>{
+    localStorage.removeItem(FB_CONFIG_STORE);
+    localStorage.removeItem(FB_COLL_STORE);
+    try{ firebase.apps.forEach(a=>a.delete()); }catch{}
+    db=null; fbReady=false;
+    document.getElementById('fb-config-ta').value='';
+    setSyncBadge('local');
+    setFbStatusLine('尚未連線，資料存於本機');
+    setFbStatus('已斷線','');
+    showToast('已斷開 Firebase 連線');
+  });
+}
+
+async function fbSet(c,s,data){
+  if(!fbReady||!db) return false;
+  try{
+    await db.collection(fbCollection).doc(docId(c,s)).set({
+      cls:+c, seat:+s, traits:data.traits||'', comment:data.comment||'',
+      savedAt:new Date().toISOString()
+    });
+    return true;
+  }catch(e){ console.warn('Firestore write error:',e); return false; }
+}
+
+async function fbGet(c,s){
+  if(!fbReady||!db) return null;
+  try{
+    const snap=await db.collection(fbCollection).doc(docId(c,s)).get();
+    return snap.exists?snap.data():null;
+  }catch(e){ return null; }
+}
+
+async function fbGetAll(){
+  if(!fbReady||!db) return null;
+  try{
+    const snap=await db.collection(fbCollection).get();
+    const res={};
+    snap.forEach(doc=>{
+      const d=doc.data();
+      if(!d.cls||!d.seat) return;
+      if(!res[d.cls]) res[d.cls]={};
+      res[d.cls][d.seat]=d;
+    });
+    return res;
+  }catch(e){ return null; }
+}
+
+async function fbDelete(c,s){
+  if(!fbReady||!db) return false;
+  try{ await db.collection(fbCollection).doc(docId(c,s)).delete(); return true; }
+  catch(e){ return false; }
+}
+
+// ══════════════════════════════════════════
+//  統一存取（Firebase 優先，本機備份）
+// ══════════════════════════════════════════
+async function getStudent(c,s){
+  const local=getLocal(c,s);
+  if(fbReady){
+    const cloud=await fbGet(c,s);
+    if(cloud){ setLocal(c,s,cloud); return cloud; } // 同步到本機
+  }
+  return local;
+}
+
+async function setStudent(c,s,data){
+  setLocal(c,s,data); // 先存本機（快速回應）
+  setSyncBadge('ing');
+  const ok=await fbSet(c,s,data);
+  setSyncBadge(ok?'ok':'err');
+  if(!ok && fbReady) showToast('⚠ 雲端同步失敗，資料已存於本機');
+}
+
+async function getAllData(){
+  if(fbReady){
+    setSyncBadge('ing');
+    const cloud=await fbGetAll();
+    setSyncBadge(fbReady?'ok':'err');
+    if(cloud){
+      // 同步到本機
+      Object.entries(cloud).forEach(([c,seats])=>Object.entries(seats).forEach(([s,d])=>setLocal(c,s,d)));
+      return cloud;
+    }
+  }
+  return getAllLocal();
+}
+
+// ══════════════════════════════════════════
+//  載入學生
+// ══════════════════════════════════════════
+async function loadStudent(c,s){
+  document.getElementById('traits-ta').value='';
+  const cb=document.getElementById('comment-box');
+  cb.style.display='none';
+  setSavedState(false);
+  const d=await getStudent(c,s);
+  if(!d) return;
+  document.getElementById('traits-ta').value=d.traits||'';
+  if(d.comment){
+    document.getElementById('comment-ta').value=d.comment;
+    cb.style.display='block';
+    updateCharBadge(d.comment);
+    setSavedState(true, d.savedAt);
+  }
+}
+
+function setSavedState(ok, savedAt){
+  isSaved=ok;
+  document.getElementById('saved-badge').style.display=ok?'inline-flex':'none';
+  document.getElementById('cloud-badge').style.display=(ok&&fbReady)?'inline-flex':'none';
+  const sav=document.getElementById('save-btn');
+  if(ok){ sav.className='btn-save saved'; sav.textContent='✓ 已儲存'+(fbReady?' (雲端)':' (本機)'); }
+  else  { sav.className='btn-save unsaved'; sav.textContent='↑ 儲存評語'; }
+}
+
+function onCommentInput(){
+  updateCharBadge(document.getElementById('comment-ta').value);
+  setSavedState(false);
+}
+
+function updateCharBadge(text){
+  const n=(text||'').replace(/\s/g,'').length;
+  const ok=n>=30&&n<=50;
+  const badge=document.getElementById('char-badge');
+  badge.className='char-badge '+(ok?'char-ok':'char-warn');
+  badge.textContent=n+' 字'+(ok?' ✓':'（建議30-50字）');
+  document.getElementById('comment-card').className='comment-card'+(ok?'':' warn');
+}
+
+// ══════════════════════════════════════════
+//  API Key
+// ══════════════════════════════════════════
+function loadApiKeyUI(){
+  const k=localStorage.getItem(API_KEY_STORE)||'';
+  if(k){ document.getElementById('api-inp').value=k; showApiStatus('✓ API Key 已設定','#27500A'); }
+}
+function saveApiKey(){
+  const v=document.getElementById('api-inp').value.trim();
+  if(!v){ showApiStatus('請輸入 API Key','#c0392b'); return; }
+  localStorage.setItem(API_KEY_STORE,v);
+  showApiStatus('✓ 已儲存','#27500A');
+}
+function showApiStatus(msg,color){ const el=document.getElementById('api-status'); el.textContent=msg; el.style.color=color; }
+function getApiKey(){ return localStorage.getItem(API_KEY_STORE)||''; }
+
+// ══════════════════════════════════════════
+//  生成評語
+// ══════════════════════════════════════════
+async function handleGenerate(){
+  const traits=document.getElementById('traits-ta').value.trim();
+  if(!traits){ showToast('⚠ 請先輸入學生特質！'); return; }
+  const key=getApiKey();
+  if(!key){ showToast('⚠ 請先設定 Anthropic API Key！'); return; }
+  const btn=document.getElementById('gen-btn');
+  btn.disabled=true; btn.innerHTML='<span class="dots">✦ AI 生成中</span>';
+  setSavedState(false);
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:300,
+        messages:[{role:'user',content:`你是一位溫暖專業的小學導師，請根據以下學生特質，生成一段30到50個中文字的正面評語，適合放入聯絡簿或成績單。語氣要真誠、具體、積極，避免空泛。只輸出評語本身，不要加任何說明。\n\n學生特質：${traits}`}]
+      })
+    });
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.error?.message||'API 錯誤');
+    const text=(data.content||[]).map(b=>b.text||'').join('').trim().replace(/^["「]|["」]$/g,'');
+    document.getElementById('comment-ta').value=text;
+    document.getElementById('comment-box').style.display='block';
+    updateCharBadge(text);
+    setSavedState(false);
+  }catch(e){
+    document.getElementById('comment-ta').value='⚠️ 生成失敗：'+e.message;
+    document.getElementById('comment-box').style.display='block';
+    updateCharBadge('');
+  }
+  btn.disabled=false; btn.textContent='✦ 生成評語';
+}
+
+async function handleSave(){
+  const comment=document.getElementById('comment-ta').value;
+  const traits=document.getElementById('traits-ta').value;
+  if(!comment) return;
+  const btn=document.getElementById('save-btn');
+  btn.disabled=true; btn.textContent=fbReady?'☁ 同步中…':'儲存中…';
+  await setStudent(curCls,curSeat,{traits,comment});
+  setSavedState(true);
+  btn.disabled=false;
+  showToast(fbReady?'☁ 已同步至 Firebase':'✓ 已儲存至本機');
+}
+
+// ══════════════════════════════════════════
+//  視圖切換
+// ══════════════════════════════════════════
+function switchView(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
+  document.getElementById('v-'+id).classList.add('active');
+  if(id==='list')  renderList();
+  if(id==='export')renderExport();
+}
+
+// ══════════════════════════════════════════
+//  總覽
+// ══════════════════════════════════════════
+async function renderList(){
+  const el=document.getElementById('list-body');
+  el.innerHTML='<div class="empty"><span class="spin">⟳</span> 從雲端載入中…</div>';
+  const all=await getAllData();
+  const keys=Object.keys(all).map(Number).sort((a,b)=>a-b);
+  if(!keys.length){ el.innerHTML='<div class="empty">尚無任何評語紀錄。<br><span style="font-size:12px">請先在「輸入」頁面生成並儲存評語。</span></div>'; return; }
+  el.innerHTML=keys.map(c=>{
+    const seats=Object.keys(all[c]).sort((a,b)=>+a-+b);
+    return `<div style="margin-bottom:20px">
+      <div class="list-class-hd">六年 ${c} 班（${seats.length} 位）</div>
+      ${seats.map(s=>{
+        const d=all[c][s]; const cc=(d.comment||'').replace(/\s/g,'').length;
+        return `<div class="stu-card">
+          <div class="stu-num">${s}</div>
+          <div style="flex:1">
+            <div class="stu-traits">特質：${d.traits||'—'}</div>
+            <div class="stu-comment">${d.comment||'—'}</div>
+            <div class="stu-cc">${cc} 字</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════
+//  匯出
+// ══════════════════════════════════════════
+async function renderExport(){
+  const el=document.getElementById('export-body');
+  el.innerHTML='<div class="empty"><span class="spin">⟳</span> 從雲端載入中…</div>';
+  const all=await getAllData();
+  const total=Object.values(all).reduce((s,v)=>s+Object.keys(v).length,0);
+  const clsKeys=Object.keys(all).map(Number).sort((a,b)=>a-b);
+
+  const fbStat=fbReady
+    ?`<div class="stat-box" style="background:var(--fbl);border-color:var(--fbm)">
+        <div style="font-size:11px;color:var(--t2)">雲端狀態</div>
+        <div class="sv" style="color:var(--fb);font-size:15px;margin-top:8px">🔥 已連線</div>
+        <div style="font-size:10px;color:var(--t3);margin-top:2px">${fbCollection}</div>
+      </div>`
+    :`<div class="stat-box" style="background:var(--bg3);border-color:var(--bd)">
+        <div style="font-size:11px;color:var(--t2)">雲端狀態</div>
+        <div class="sv" style="color:var(--t3);font-size:15px;margin-top:8px">⬡ 本機</div>
+      </div>`;
+
+  if(!clsKeys.length){
+    el.innerHTML=`<div class="card"><div class="empty">尚無評語資料可匯出。<br><span style="font-size:12px">請先在「輸入」頁面生成並儲存評語。</span></div></div>`;
+    return;
+  }
+
+  el.innerHTML=`
+    <div class="stats-grid">
+      <div class="stat-box" style="background:var(--gl);border-color:var(--gm)">
+        <div style="font-size:11px;color:var(--t2)">已儲存班級數</div>
+        <div class="sv" style="color:var(--g)">${clsKeys.length}</div>
+      </div>
+      <div class="stat-box" style="background:var(--bl);border-color:var(--bm)">
+        <div style="font-size:11px;color:var(--t2)">已儲存學生總數</div>
+        <div class="sv" style="color:var(--b)">${total}</div>
+      </div>
+      ${fbStat}
+    </div>
+
+    <div class="card">
+      <div class="card-label">選擇匯出範圍</div>
+      <div class="exp-cls-wrap">
+        <button class="exp-cls-btn${exportCls===0?' active':''}" onclick="setExportCls(0)">全部班級（${clsKeys.length}班）</button>
+        ${clsKeys.map(c=>`<button class="exp-cls-btn${exportCls===c?' active':''}" onclick="setExportCls(${c})">${c}班（${Object.keys(all[c]).length}人）</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="exp-grid">
+      <button class="exp-btn exp-ej" onclick="doExcelExport()">
+        <div class="exp-icon">📊</div>
+        <div class="exp-ttl">匯出 Excel</div>
+        <div class="exp-sub" style="color:var(--g)">.xlsx 試算表</div>
+        <div class="exp-dl" id="xl-dl" style="background:var(--gm);color:var(--gd)">點擊下載</div>
+      </button>
+      <button class="exp-btn exp-ew" onclick="doWordExport()">
+        <div class="exp-icon">📝</div>
+        <div class="exp-ttl">匯出 Word</div>
+        <div class="exp-sub" style="color:var(--b)">.doc 文件</div>
+        <div class="exp-dl" id="wd-dl" style="background:var(--bm);color:var(--bd3)">點擊下載</div>
+      </button>
+    </div>
+
+    ${fbReady?`
+    <div class="card" style="border-color:var(--fbm);background:var(--fbl)">
+      <div class="card-label">🔥 Firebase 管理</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button onclick="doJsonBackup()" style="padding:10px;border-radius:var(--rm);border:1px solid var(--fbm);background:#fff;color:var(--fbd);font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          💾 備份所有資料<br><span style="font-size:10px;color:var(--t3)">下載 JSON</span>
+        </button>
+        <button onclick="triggerJsonImport()" style="padding:10px;border-radius:var(--rm);border:1px solid var(--fbm);background:#fff;color:var(--fbd);font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          📂 從 JSON 還原<br><span style="font-size:10px;color:var(--t3)">上傳備份檔</span>
+        </button>
+        <button onclick="syncLocalToCloud()" style="padding:10px;border-radius:var(--rm);border:1px solid var(--fbm);background:#fff;color:var(--fbd);font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          ⬆ 上傳本機資料<br><span style="font-size:10px;color:var(--t3)">同步到 Firebase</span>
+        </button>
+        <button onclick="confirmClearCloud()" style="padding:10px;border-radius:var(--rm);border:1px solid #f0b8b8;background:#fff5f5;color:#8b1a1a;font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          🗑 清除雲端資料<br><span style="font-size:10px;color:var(--t3)">無法復原</span>
+        </button>
+      </div>
+    </div>`
+    :`<div class="card" style="border-color:var(--bd)">
+      <div class="card-label">💾 本機備份</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button onclick="doJsonBackup()" style="padding:10px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          💾 備份 JSON<br><span style="font-size:10px;color:var(--t3)">下載備份檔</span>
+        </button>
+        <button onclick="triggerJsonImport()" style="padding:10px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:12px;font-family:'Noto Serif TC',serif;cursor:pointer">
+          📂 從 JSON 還原<br><span style="font-size:10px;color:var(--t3)">匯入備份檔</span>
+        </button>
+      </div>
+    </div>`}
+
+    <div class="card">
+      <div class="card-label">格式說明</div>
+      <div class="fmt-note"><b>📊 Excel</b>：每班獨立工作表，含座號、特質、評語、字數。</div>
+      <div class="fmt-note"><b>📝 Word</b>：標楷體表格排版，奇偶行底色交替，適合列印。</div>
+      <div class="fmt-note"><b>🔥 Firebase</b>：${fbReady?`集合「${fbCollection}」，文件格式 c{班}_s{號}。`:'尚未連線，請在輸入頁設定 Firebase。'}</div>
+    </div>
+  `;
+}
+
+function setExportCls(c){ exportCls=c; renderExport(); }
+
+// ══════════════════════════════════════════
+//  Excel / Word 匯出
+// ══════════════════════════════════════════
+async function doExcelExport(){
+  const all=await getAllData();
+  const tgt=exportCls;
+  const wb=XLSX.utils.book_new();
+  const classes=tgt===0?Object.keys(all).map(Number).sort((a,b)=>a-b):[tgt];
+  classes.forEach(c=>{
+    if(!all[c])return;
+    const rows=[['座號','學生特質','評語','字數']];
+    Object.keys(all[c]).sort((a,b)=>+a-+b).forEach(s=>{
+      const d=all[c][s];
+      rows.push([+s,d.traits||'',d.comment||'',(d.comment||'').replace(/\s/g,'').length]);
+    });
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:6},{wch:28},{wch:52},{wch:6}];
+    XLSX.utils.book_append_sheet(wb,ws,`六年${c}班`);
+  });
+  XLSX.writeFile(wb,tgt===0?'六年級學生評語_全部班級.xlsx':`六年${tgt}班_學生評語.xlsx`);
+  const dl=document.getElementById('xl-dl');
+  if(dl){dl.textContent='✓ 下載中！';dl.style.background='#97C459';setTimeout(()=>{dl.textContent='點擊下載';dl.style.background='var(--gm)'},3000);}
+  showToast('📊 Excel 下載中');
+}
+
+async function doWordExport(){
+  const all=await getAllData();
+  const tgt=exportCls;
+  const classes=tgt===0?Object.keys(all).map(Number).sort((a,b)=>a-b):[tgt];
+  let body='';
+  classes.forEach(c=>{
+    if(!all[c])return;
+    const seats=Object.keys(all[c]).sort((a,b)=>+a-+b);
+    body+=`<h2 style="font-size:16pt;color:#27500A;border-bottom:2px solid #97C459;padding-bottom:4pt;margin-top:24pt;">六年 ${c} 班（共 ${seats.length} 位同學）</h2>
+    <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:11pt;margin-bottom:16pt;">
+      <thead><tr style="background:#EAF3DE;">
+        <th style="width:40pt;text-align:center;color:#27500A;">座號</th>
+        <th style="width:100pt;color:#27500A;">學生特質</th>
+        <th style="color:#27500A;">評語</th>
+        <th style="width:36pt;text-align:center;color:#27500A;">字數</th>
+      </tr></thead><tbody>`;
+    seats.forEach((s,i)=>{
+      const d=all[c][s]; const cc=(d.comment||'').replace(/\s/g,'').length;
+      const bg=i%2===0?'#ffffff':'#f7fbf2';
+      body+=`<tr style="background:${bg};"><td style="text-align:center;">${s}</td><td>${d.traits||''}</td><td>${d.comment||''}</td><td style="text-align:center;color:${cc>=30&&cc<=50?'#27500A':'#BA7517'};">${cc}</td></tr>`;
+    });
+    body+='</tbody></table>';
+  });
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+  <head><meta charset="utf-8"/><title>六年級學生評語</title>
+  <style>body{font-family:"標楷體","DFKai-SB",serif;font-size:12pt;margin:2cm;}h1{font-size:18pt;color:#173404;text-align:center;margin-bottom:8pt;}p.sub{text-align:center;color:#5F5E5A;font-size:10pt;margin-bottom:24pt;}table{border-color:#C0DD97;}td,th{border:1px solid #C0DD97;padding:5pt 7pt;vertical-align:top;}</style>
+  </head><body>
+  <h1>六年級學生評語總表</h1>
+  <p class="sub">匯出日期：${new Date().toLocaleDateString('zh-TW')}</p>${body}</body></html>`;
+  const blob=new Blob(['\uFEFF'+html],{type:'application/msword;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url;
+  a.download=tgt===0?'六年級學生評語_全部班級.doc':`六年${tgt}班_學生評語.doc`;
+  a.click(); URL.revokeObjectURL(url);
+  const dl=document.getElementById('wd-dl');
+  if(dl){dl.textContent='✓ 下載中！';dl.style.background='#85B7EB';setTimeout(()=>{dl.textContent='點擊下載';dl.style.background='var(--bm)'},3000);}
+  showToast('📝 Word 下載中');
+}
+
+// ══════════════════════════════════════════
+//  JSON 備份 / 還原
+// ══════════════════════════════════════════
+async function doJsonBackup(){
+  const all=await getAllData();
+  const payload={version:2,exportedAt:new Date().toISOString(),collection:fbCollection,data:all};
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url;
+  const d=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/\//g,'');
+  a.download=`六年級學生評語備份_${d}.json`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('💾 JSON 備份已下載');
+}
+
+function triggerJsonImport(){ document.getElementById('json-file-input').click(); }
+
+function handleJsonImport(event){
+  const file=event.target.files[0]; if(!file)return;
+  const reader=new FileReader();
+  reader.onload=async function(e){
+    try{
+      const raw=JSON.parse(e.target.result);
+      const incoming=raw.data||raw;
+      let count=0;
+      Object.values(incoming).forEach(cls=>count+=Object.keys(cls).length);
+      showConfirm('確認匯入備份',
+        `備份中包含 ${count} 位學生資料。\n${fbReady?'匯入後將同步至 Firebase，':''}相同座號會被覆蓋，確定繼續嗎？`,
+        async()=>{
+          let ok=0;
+          for(const c of CLASSES){
+            const clsData=incoming[c]||incoming[String(c)]; if(!clsData)continue;
+            for(const s of SEATS){
+              const d=clsData[s]||clsData[String(s)]; if(!d)continue;
+              await setStudent(c,s,d); ok++;
+            }
+          }
+          showToast(`✓ 成功匯入 ${ok} 筆${fbReady?' (已同步雲端)':''}`);
+          loadStudent(curCls,curSeat);
+          renderExport();
+        }
+      );
+    }catch{ showToast('⚠ JSON 格式錯誤'); }
+  };
+  reader.readAsText(file,'utf-8');
+  event.target.value='';
+}
+
+// 上傳本機資料到 Firebase
+async function syncLocalToCloud(){
+  if(!fbReady){ showToast('⚠ 請先設定 Firebase 連線'); return; }
+  const local=getAllLocal();
+  const total=Object.values(local).reduce((s,v)=>s+Object.keys(v).length,0);
+  if(!total){ showToast('本機無資料可上傳'); return; }
+  showConfirm('上傳本機資料至 Firebase',
+    `將把本機 ${total} 筆評語上傳至 Firebase（集合：${fbCollection}）。\n雲端相同座號資料將被覆蓋，確定嗎？`,
+    async()=>{
+      setSyncBadge('ing');
+      let ok=0;
+      for(const c of CLASSES){
+        if(!local[c])continue;
+        for(const s of SEATS){
+          const d=local[c]?.[s]; if(!d)continue;
+          const r=await fbSet(c,s,d); if(r)ok++;
+        }
+      }
+      setSyncBadge('ok');
+      showToast(`☁ 已上傳 ${ok} 筆至 Firebase`);
+    }
+  );
+}
+
+async function confirmClearCloud(){
+  if(!fbReady)return;
+  showConfirm('⚠ 清除 Firebase 雲端資料',
+    `這將刪除 Firebase 集合「${fbCollection}」中的所有評語，無法復原！\n建議先備份 JSON 再執行。`,
+    async()=>{
+      setSyncBadge('ing');
+      const snap=await db.collection(fbCollection).get();
+      const batch=db.batch();
+      snap.forEach(doc=>batch.delete(doc.ref));
+      await batch.commit();
+      setSyncBadge('ok');
+      showToast('🗑 雲端資料已清除');
+      renderExport();
+    }
+  );
+}
+
+// ══════════════════════════════════════════
+//  UI 輔助
+// ══════════════════════════════════════════
+function setSyncBadge(state){
+  const b=document.getElementById('sync-badge');
+  const map={local:['sync-local','⬡ 本機模式'],ok:['sync-ok','☁ 已同步'],ing:['sync-ing','⟳ 同步中…'],err:['sync-err','⚠ 同步失敗']};
+  const [cls,txt]=map[state]||map.local;
+  b.className=cls; b.textContent=txt;
+}
+function setFbStatusLine(msg){ document.getElementById('fb-status-line').textContent=msg; }
+function setFbStatus(msg,type){
+  const el=document.getElementById('fb-conn-status');
+  el.textContent=msg;
+  el.style.color=type==='ok'?'#27500A':type==='err'?'#c0392b':'var(--t2)';
+}
+
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2600);
+}
+
+let confirmCallback=null;
+function showConfirm(title,msg,onOk){
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-msg').textContent=msg;
+  confirmCallback=onOk;
+  document.getElementById('confirm-overlay').classList.add('show');
+}
+function closeConfirm(){
+  document.getElementById('confirm-overlay').classList.remove('show');
+  confirmCallback=null;
+}
+document.getElementById('confirm-ok-btn').onclick=()=>{ closeConfirm(); if(confirmCallback)confirmCallback(); };
+document.getElementById('confirm-overlay').addEventListener('click',function(e){ if(e.target===this)closeConfirm(); });
+
+// ══════════════════════════════════════════
+//  QR
+// ══════════════════════════════════════════
+function setQR(){
+  const url=window.location.href;
+  document.getElementById('qr-url').textContent=url;
+  document.getElementById('qr-img').src=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&bgcolor=ffffff&color=27500A`;
+}
+function copyUrl(){
+  navigator.clipboard.writeText(window.location.href).then(()=>showToast('✓ 已複製網址'));
+}
+</script>
+</body>
+</html>
