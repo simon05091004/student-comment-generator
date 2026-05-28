@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0">
+<title>六年級學生評語產生器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#f7f5f0;--bg2:#ffffff;--bg3:#f0ede8;
+  --bd:#e4dfd7;--bd2:#d0c9be;
+  --t1:#1a1814;--t2:#5a5650;--t3:#9a948e;
+  --g:#3B6D11;--gl:#EAF3DE;--gm:#C0DD97;--gd:#27500A;
+  --b:#185FA5;--bl:#E6F1FB;--bm:#B5D4F4;--bd3:#0C447C;
+  --am:#FAC775;--al:#FAEEDA;--ad:#633806;
+  --r:10px;--rl:14px;--rm:7px;
+  --sh:0 1px 8px rgba(0,0,0,.07),0 0 0 0.5px var(--bd);
+}
+html,body{height:100%;font-family:'Noto Serif TC',serif;background:var(--bg);color:var(--t1);font-size:15px}
+button{font-family:'Noto Serif TC',serif;cursor:pointer}
+textarea,input,select{font-family:'Noto Serif TC',serif}
+
+/* ── 頂部導航 ── */
+#header{background:var(--bg2);border-bottom:0.5px solid var(--bd);padding:13px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50;box-shadow:0 1px 8px rgba(0,0,0,.06)}
+.hlogo{width:34px;height:34px;border-radius:8px;background:var(--g);display:flex;align-items:center;justify-content:center;color:#EAF3DE;font-size:17px;flex-shrink:0}
+.htitle{font-weight:700;font-size:15px;color:var(--t1);line-height:1.2}
+.hsub{font-size:11px;color:var(--t2)}
+.hf{flex:1}
+.nav-area{display:flex;gap:5px;flex-wrap:wrap}
+.nav-btn{padding:5px 9px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:12px;display:flex;align-items:center;gap:3px;transition:all .15s}
+.nav-btn.active{border-color:var(--g);background:var(--gl);color:var(--g)}
+.nav-btn:hover:not(.active){background:var(--bg3)}
+
+/* ── 通用卡片 ── */
+.card{background:var(--bg2);border:0.5px solid var(--bd);border-radius:var(--rl);padding:14px 18px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.card-label{font-size:12px;color:var(--t2);font-weight:500;margin-bottom:10px}
+.pill{padding:4px 12px;border-radius:20px;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+.pill-g{background:var(--gl);border:0.5px solid var(--gm);color:var(--gd)}
+.pill-b{background:var(--bl);border:0.5px solid var(--bm);color:var(--bd3)}
+.pill-a{background:var(--al);border:0.5px solid var(--am);color:var(--ad)}
+
+/* ── 按鈕網格 ── */
+.cls-grid{display:flex;flex-wrap:wrap;gap:5px}
+.cls-btn{width:34px;height:34px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t1);font-size:13px;transition:all .15s;line-height:1}
+.cls-btn.active{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:500}
+.cls-btn:hover:not(.active){background:var(--bg3)}
+.seat-btn{width:30px;height:30px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t1);font-size:11px;transition:all .15s;line-height:1}
+.seat-btn.active{border-color:var(--b);background:var(--bl);color:var(--bd3);font-weight:500}
+.seat-btn:hover:not(.active){background:var(--bg3)}
+
+/* ── 主按鈕 ── */
+.btn-main{width:100%;padding:11px;border-radius:var(--rm);border:none;background:var(--g);color:#EAF3DE;font-size:14px;font-weight:500;letter-spacing:.05em;transition:all .15s}
+.btn-main:hover:not(:disabled){background:#2e5a0d}
+.btn-main:disabled{background:var(--bg3);color:var(--t3);cursor:not-allowed}
+.btn-save{width:100%;padding:10px;border-radius:var(--rm);border:0.5px solid;font-size:13px;font-weight:500;transition:all .15s;margin-top:9px}
+.btn-save.unsaved{border-color:var(--b);background:var(--bl);color:var(--bd3)}
+.btn-save.unsaved:hover{background:#d0e8f8}
+.btn-save.saved{border-color:var(--gm);background:var(--gl);color:var(--gd);cursor:default}
+
+/* ── Textarea ── */
+.ta{width:100%;border:0.5px solid var(--bd);border-radius:var(--rm);padding:9px 11px;font-size:14px;color:var(--t1);background:var(--bg3);resize:vertical;line-height:1.75;transition:border-color .2s;outline:none}
+.ta:focus{border-color:var(--g)}
+
+/* ── API key panel ── */
+#api-panel{background:#fff8e8;border:1px solid #f5d87e;border-radius:var(--rl);padding:13px 16px;margin-bottom:12px;font-size:13px}
+#api-panel .ap-title{font-weight:700;color:#854d0e;margin-bottom:6px;display:flex;align-items:center;gap:6px}
+#api-panel .ap-note{color:#92400e;font-size:11.5px;line-height:1.65;margin-bottom:10px}
+.api-input-row{display:flex;gap:8px}
+.api-inp{flex:1;padding:9px 12px;border:1px solid #f5d87e;border-radius:var(--rm);font-size:13px;background:#fffdf5;outline:none;color:var(--t1)}
+.api-inp:focus{border-color:var(--g)}
+.api-save-btn{padding:9px 16px;background:var(--g);color:#EAF3DE;border:none;border-radius:var(--rm);font-size:13px;white-space:nowrap}
+.api-status{font-size:11px;margin-top:6px}
+
+/* ── 評語卡 ── */
+.comment-card{background:var(--bg2);border-radius:var(--rl);padding:14px 18px;border:0.5px solid var(--gm)}
+.comment-card.warn{border-color:var(--am)}
+.cc-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:9px}
+.cc-top span:first-child{font-size:12px;color:var(--t2);font-weight:500}
+.char-badge{font-size:11px;padding:2px 9px;border-radius:20px;border:0.5px solid}
+.char-ok{background:var(--gl);color:var(--gd);border-color:var(--gm)}
+.char-warn{background:var(--al);color:var(--ad);border-color:var(--am)}
+
+/* ── 總覽 ── */
+.list-class-hd{font-size:13px;font-weight:600;color:var(--g);margin-bottom:7px;border-left:3px solid var(--gm);padding-left:10px}
+.stu-card{background:var(--bg2);border:0.5px solid var(--bd);border-radius:var(--rm);padding:11px 15px;display:flex;gap:10px;align-items:flex-start;margin-bottom:7px}
+.stu-num{width:30px;height:30px;border-radius:7px;background:var(--bl);border:0.5px solid var(--bm);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--b);font-weight:600;flex-shrink:0}
+.stu-traits{font-size:12px;color:var(--t2);margin-bottom:3px}
+.stu-comment{font-size:13px;color:var(--t1);line-height:1.7}
+.stu-cc{font-size:10px;color:var(--t3);margin-top:3px}
+
+/* ── 匯出 ── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.stat-box{border-radius:var(--rm);padding:12px 16px;border:0.5px solid}
+.stat-box .sv{font-size:22px;font-weight:700;margin-top:4px}
+.exp-cls-wrap{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.exp-cls-btn{padding:7px 14px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:13px;transition:all .15s}
+.exp-cls-btn.active{border-color:var(--g);background:var(--gl);color:var(--gd);font-weight:500}
+.exp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.exp-btn{padding:18px 14px;border-radius:var(--rl);cursor:pointer;text-align:center;transition:all .2s}
+.exp-btn:hover{transform:translateY(-2px);box-shadow:0 4px 16px rgba(0,0,0,.1)}
+.exp-ej{border:0.5px solid var(--gm);background:var(--gl);color:#173404}
+.exp-ew{border:0.5px solid var(--bm);background:var(--bl);color:#042C53}
+.exp-icon{font-size:28px;margin-bottom:6px}
+.exp-ttl{font-size:14px;font-weight:600;margin-bottom:3px}
+.exp-sub{font-size:11px;margin-bottom:8px}
+.exp-dl{padding:4px 10px;border-radius:20px;font-size:11px;transition:all .3s}
+.fmt-note{font-size:11.5px;line-height:1.6;color:var(--t2)}
+.fmt-note b{color:var(--t1)}
+
+/* ── 雲端備份按鈕列 ── */
+.backup-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.backup-btn{padding:14px 12px;border-radius:var(--rl);cursor:pointer;text-align:center;border:0.5px solid;transition:all .2s;font-family:'Noto Serif TC',serif}
+.backup-btn:hover{transform:translateY(-1px);box-shadow:0 3px 12px rgba(0,0,0,.08)}
+.bk-save{background:#fdf8ff;border-color:#c4a8e0;color:#3d1a6e}
+.bk-load{background:#f8f9ff;border-color:#a8bae0;color:#1a2d6e}
+.bk-copy{background:var(--al);border-color:var(--am);color:var(--ad)}
+.bk-clear{background:#fff5f5;border-color:#f0b8b8;color:#8b1a1a}
+.bk-icon{font-size:22px;margin-bottom:5px}
+.bk-ttl{font-size:13px;font-weight:600;margin-bottom:2px}
+.bk-sub{font-size:10px;opacity:.75}
+
+/* ── 危險動作確認 ── */
+#confirm-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;align-items:center;justify-content:center}
+#confirm-overlay.show{display:flex}
+.confirm-box{background:var(--bg2);border-radius:var(--rl);padding:22px 20px;max-width:320px;width:90%;box-shadow:0 8px 40px rgba(0,0,0,.18)}
+.confirm-title{font-size:15px;font-weight:700;color:var(--t1);margin-bottom:8px}
+.confirm-msg{font-size:13px;color:var(--t2);line-height:1.6;margin-bottom:18px}
+.confirm-btns{display:flex;gap:8px}
+.confirm-cancel{flex:1;padding:9px;border-radius:var(--rm);border:0.5px solid var(--bd);background:var(--bg2);color:var(--t2);font-size:13px}
+.confirm-ok{flex:1;padding:9px;border-radius:var(--rm);border:none;background:#c0392b;color:#fff;font-size:13px;font-weight:500}
+
+/* ── Toast 通知 ── */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--t1);color:#fff;padding:9px 18px;border-radius:20px;font-size:13px;z-index:300;opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── 空態 ── */
+.empty{text-align:center;padding:48px 20px;color:var(--t2);font-size:14px}
+
+/* ── QR ── */
+.qr-url{font-size:10px;color:var(--t3);word-break:break-all;padding:7px 10px;background:var(--bg3);border-radius:var(--rm);font-family:monospace;margin-bottom:12px}
+.step-item{display:flex;gap:8px;align-items:flex-start;margin-bottom:6px;font-size:12px;color:var(--t2)}
+.step-num{width:18px;height:18px;border-radius:9px;background:var(--gl);color:var(--gd);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+
+/* ── Loading dots ── */
+.dots::after{content:'.';animation:dots 1.2s infinite}
+@keyframes dots{0%{content:'...'}33%{content:'.'}66%{content:'..'}100%{content:'...'}}
+
+/* ── Views ── */
+.view{display:none}
+.view.active{display:block}
+.view-body{max-width:600px;margin:0 auto;padding:16px 14px}
+.view-body.wide{max-width:700px}
+
+@media(max-width:420px){.exp-grid{grid-template-columns:1fr}.backup-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:1fr}.nav-area{gap:3px}.nav-btn{padding:5px 7px;font-size:11px}}
+</style>
+</head>
+<body>
+
+<!-- Toast 通知 -->
+<div id="toast"></div>
+
+<!-- 確認對話框 -->
+<div id="confirm-overlay">
+  <div class="confirm-box">
+    <div class="confirm-title" id="confirm-title">確認操作</div>
+    <div class="confirm-msg" id="confirm-msg"></div>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" onclick="closeConfirm()">取消</button>
+      <button class="confirm-ok" id="confirm-ok-btn">確認</button>
+    </div>
+  </div>
+</div>
+
+<!-- 頂部導航 -->
+<div id="header">
+  <div class="hlogo">✏</div>
+  <div class="hf">
+    <div class="htitle">六年級學生評語產生器</div>
+    <div class="hsub">AI 自動生成 30～50 字正面評語</div>
+  </div>
+  <div class="nav-area">
+    <button class="nav-btn active" data-view="editor" onclick="switchView('editor')"><span>✎</span><span>輸入</span></button>
+    <button class="nav-btn" data-view="list" onclick="switchView('list')"><span>☰</span><span>總覽</span></button>
+    <button class="nav-btn" data-view="export" onclick="switchView('export')"><span>↓</span><span>匯出</span></button>
+    <button class="nav-btn" data-view="qr" onclick="switchView('qr')"><span>◈</span><span>分享</span></button>
+  </div>
+</div>
+
+<!-- ══ 輸入頁 ══ -->
+<div id="v-editor" class="view active">
+  <div class="view-body">
+
+    <!-- API Key 設定 -->
+    <div id="api-panel">
+      <div class="ap-title">🔑 Anthropic API 金鑰</div>
+      <div class="ap-note">本工具透過 Anthropic API 生成評語，需輸入您自己的 API Key（存放於本機，不會上傳）。<br>可至 <a href="https://console.anthropic.com/keys" target="_blank" style="color:#b45309">console.anthropic.com</a> 取得金鑰。</div>
+      <div class="api-input-row">
+        <input class="api-inp" id="api-inp" type="password" placeholder="sk-ant-api03-…">
+        <button class="api-save-btn" onclick="saveApiKey()">儲存</button>
+      </div>
+      <div id="api-status" class="api-status"></div>
+    </div>
+
+    <!-- 班級座號 -->
+    <div class="card">
+      <div class="card-label">選擇班級與座號</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <div>
+          <div style="font-size:11px;color:var(--t2);margin-bottom:6px">班級</div>
+          <div class="cls-grid" id="cls-grid"></div>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--t2);margin-bottom:6px">座號</div>
+          <div class="cls-grid" id="seat-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 目前學生 badge -->
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <span class="pill pill-g" id="cur-stu">六年 1 班　第 1 號</span>
+      <span class="pill pill-b" id="saved-badge" style="display:none">✓ 已儲存</span>
+    </div>
+
+    <!-- 特質輸入 -->
+    <div class="card">
+      <div class="card-label">學生特質描述</div>
+      <textarea class="ta" id="traits-ta" rows="4"
+        placeholder="例：認真負責，樂於助人，個性開朗活潑，在班上深受同學喜愛…"></textarea>
+      <button class="btn-main" id="gen-btn" onclick="handleGenerate()" style="margin-top:9px">✦ 生成評語</button>
+    </div>
+
+    <!-- 評語結果 -->
+    <div id="comment-box" style="display:none">
+      <div class="comment-card" id="comment-card">
+        <div class="cc-top">
+          <span>生成評語</span>
+          <span class="char-badge" id="char-badge">0 字</span>
+        </div>
+        <textarea class="ta" id="comment-ta" rows="5" style="line-height:1.85" oninput="onCommentInput()"></textarea>
+        <button class="btn-save unsaved" id="save-btn" onclick="handleSave()">↑ 儲存評語</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ 總覽頁 ══ -->
+<div id="v-list" class="view">
+  <div class="view-body wide">
+    <div id="list-body"><div class="empty">載入中…</div></div>
+  </div>
+</div>
+
+<!-- ══ 匯出頁 ══ -->
+<div id="v-export" class="view">
+  <div class="view-body">
+    <div id="export-body"><div class="empty">載入中…</div></div>
+  </div>
+</div>
+
+<!-- ══ QR 分享頁 ══ -->
+<div id="v-qr" class="view">
+  <div class="view-body" style="max-width:400px;text-align:center">
+    <div class="card">
+      <div style="font-size:15px;font-weight:600;margin-bottom:4px">掃描 QR Code 進入</div>
+      <div style="font-size:12px;color:var(--t2);margin-bottom:16px">將此頁面分享給其他老師使用</div>
+      <div style="display:flex;justify-content:center;margin-bottom:14px">
+        <img id="qr-img" src="" alt="QR Code" style="width:200px;height:200px;border-radius:8px">
+      </div>
+      <div class="qr-url" id="qr-url"></div>
+      <button onclick="copyUrl()" style="width:100%;padding:9px;border-radius:var(--rm);border:0.5px solid var(--bm);background:var(--bl);color:var(--bd3);font-size:13px">複製網址</button>
+    </div>
+    <div class="card" style="text-align:left">
+      <div style="font-size:12px;font-weight:500;margin-bottom:8px">使用說明</div>
+      <div id="steps-list"></div>
+    </div>
+    <div class="card" style="text-align:left;background:#fff8e8;border-color:#f5d87e">
+      <div style="font-size:12px;font-weight:600;color:#854d0e;margin-bottom:8px">☁ 分享給其他老師</div>
+      <div style="font-size:11.5px;color:#92400e;line-height:1.7">
+        若在本機開啟此 HTML，QR Code 無法分享資料（file:// 協定）。<br>
+        建議上傳至免費靜態空間後再分享：
+      </div>
+      <div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">
+        <a href="https://pages.github.com/" target="_blank" style="font-size:12px;color:var(--b);text-decoration:none">→ GitHub Pages（免費）</a>
+        <a href="https://app.netlify.com/drop" target="_blank" style="font-size:12px;color:var(--b);text-decoration:none">→ Netlify Drop（拖曳上傳，免費）</a>
+        <a href="https://vercel.com/new" target="_blank" style="font-size:12px;color:var(--b);text-decoration:none">→ Vercel（免費）</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 隱藏的 file input -->
+<input type="file" id="json-file-input" accept=".json" style="display:none" onchange="handleJsonImport(event)">
+
+<script>
+// ══ 資料常數 ══
+const CLASSES = Array.from({length:10},(_,i)=>i+1);
+const SEATS   = Array.from({length:27},(_,i)=>i+1);
+const SK = (c,s) => `student:${c}:${s}`;
+const API_KEY_STORE = 'anthropic_api_key';
+const STEPS = ['選擇班級（1–10 班）','選擇學生座號（1–27 號）','輸入學生特質關鍵詞','點擊「生成評語」取得 AI 評語','確認後點「儲存」，資料存入本機','「匯出」頁可下載 Word / Excel / JSON 備份'];
+
+// ══ 狀態 ══
+let curCls=1, curSeat=1, isSaved=false, exportCls=0;
+let confirmCallback=null;
+
+// ══ 初始化 ══
+window.addEventListener('load', ()=>{
+  buildGrids();
+  buildSteps();
+  loadApiKeyUI();
+  loadStudent(1,1);
+  setQR();
+});
+
+function buildGrids(){
+  const cg=document.getElementById('cls-grid');
+  CLASSES.forEach(c=>{
+    const b=document.createElement('button');
+    b.className='cls-btn'+(c===1?' active':'');
+    b.textContent=c;b.dataset.c=c;
+    b.onclick=()=>selectCls(c);
+    cg.appendChild(b);
+  });
+  const sg=document.getElementById('seat-grid');
+  SEATS.forEach(s=>{
+    const b=document.createElement('button');
+    b.className='seat-btn'+(s===1?' active':'');
+    b.textContent=s;b.dataset.s=s;
+    b.onclick=()=>selectSeat(s);
+    sg.appendChild(b);
+  });
+}
+
+function buildSteps(){
+  const el=document.getElementById('steps-list');
+  el.innerHTML=STEPS.map((t,i)=>`<div class="step-item"><span class="step-num">${i+1}</span>${t}</div>`).join('');
+}
+
+function selectCls(c){
+  curCls=c;
+  document.querySelectorAll('.cls-btn').forEach(b=>b.classList.toggle('active',+b.dataset.c===c));
+  updateCurBadge();loadStudent(curCls,curSeat);
+}
+function selectSeat(s){
+  curSeat=s;
+  document.querySelectorAll('.seat-btn').forEach(b=>b.classList.toggle('active',+b.dataset.s===s));
+  updateCurBadge();loadStudent(curCls,curSeat);
+}
+function updateCurBadge(){
+  document.getElementById('cur-stu').textContent=`六年 ${curCls} 班　第 ${curSeat} 號`;
+}
+
+// ══ 學生資料（localStorage）══
+function getStudent(c,s){
+  try{const v=localStorage.getItem(SK(c,s));return v?JSON.parse(v):null;}catch{return null;}
+}
+function setStudent(c,s,data){
+  localStorage.setItem(SK(c,s),JSON.stringify({...data,savedAt:new Date().toISOString()}));
+}
+function getAllData(){
+  const res={};
+  CLASSES.forEach(c=>SEATS.forEach(s=>{
+    const d=getStudent(c,s);
+    if(d){if(!res[c])res[c]={};res[c][s]=d;}
+  }));
+  return res;
+}
+
+function loadStudent(c,s){
+  const d=getStudent(c,s);
+  document.getElementById('traits-ta').value=d?.traits||'';
+  const cta=document.getElementById('comment-ta');
+  const cb=document.getElementById('comment-box');
+  if(d?.comment){
+    cta.value=d.comment;
+    cb.style.display='block';
+    updateCharBadge(d.comment);
+    setSavedState(true);
+  }else{
+    cb.style.display='none';
+    setSavedState(false);
+  }
+}
+
+function setSavedState(ok){
+  isSaved=ok;
+  const sb=document.getElementById('saved-badge');
+  sb.style.display=ok?'inline-flex':'none';
+  const sav=document.getElementById('save-btn');
+  if(ok){sav.className='btn-save saved';sav.textContent='✓ 已儲存至本機';}
+  else{sav.className='btn-save unsaved';sav.textContent='↑ 儲存評語';}
+}
+
+function onCommentInput(){
+  const v=document.getElementById('comment-ta').value;
+  updateCharBadge(v);setSavedState(false);
+}
+
+function updateCharBadge(text){
+  const n=(text||'').replace(/\s/g,'').length;
+  const ok=n>=30&&n<=50;
+  const badge=document.getElementById('char-badge');
+  badge.className='char-badge '+(ok?'char-ok':'char-warn');
+  badge.textContent=n+' 字'+(ok?' ✓':'（建議30-50字）');
+  const card=document.getElementById('comment-card');
+  card.className='comment-card'+(ok?'':' warn');
+}
+
+// ══ API Key ══
+function loadApiKeyUI(){
+  const k=localStorage.getItem(API_KEY_STORE)||'';
+  const inp=document.getElementById('api-inp');
+  if(k){inp.value=k;showApiStatus('✓ API Key 已設定','#27500A');}
+}
+function saveApiKey(){
+  const v=document.getElementById('api-inp').value.trim();
+  if(!v){showApiStatus('請輸入 API Key','#c0392b');return;}
+  localStorage.setItem(API_KEY_STORE,v);
+  showApiStatus('✓ 已儲存','#27500A');
+}
+function showApiStatus(msg,color){
+  const el=document.getElementById('api-status');
+  el.textContent=msg;el.style.color=color;
+}
+function getApiKey(){return localStorage.getItem(API_KEY_STORE)||'';}
+
+// ══ 生成評語 ══
+async function handleGenerate(){
+  const traits=document.getElementById('traits-ta').value.trim();
+  if(!traits){showToast('⚠ 請先輸入學生特質！');return;}
+  const key=getApiKey();
+  if(!key){showToast('⚠ 請先設定 Anthropic API Key！');return;}
+  const btn=document.getElementById('gen-btn');
+  btn.disabled=true;btn.innerHTML='<span class="dots">✦ AI 生成中</span>';
+  setSavedState(false);
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        messages:[{role:'user',content:`你是一位溫暖專業的小學導師，請根據以下學生特質，生成一段30到50個中文字的正面評語，適合放入聯絡簿或成績單。語氣要真誠、具體、積極，避免空泛。只輸出評語本身，不要加任何說明。\n\n學生特質：${traits}`}]
+      })
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error?.message||'API錯誤');
+    const text=(data.content||[]).map(b=>b.text||'').join('').trim().replace(/^["「]|["」]$/g,'');
+    document.getElementById('comment-ta').value=text;
+    document.getElementById('comment-box').style.display='block';
+    updateCharBadge(text);
+    setSavedState(false);
+  }catch(e){
+    document.getElementById('comment-ta').value='⚠️ 生成失敗：'+e.message;
+    document.getElementById('comment-box').style.display='block';
+    updateCharBadge('');
+  }
+  btn.disabled=false;btn.textContent='✦ 生成評語';
+}
+
+async function handleSave(){
+  const comment=document.getElementById('comment-ta').value;
+  const traits=document.getElementById('traits-ta').value;
+  if(!comment)return;
+  setStudent(curCls,curSeat,{traits,comment});
+  setSavedState(true);
+  showToast('✓ 已儲存至本機');
+}
+
+// ══ 視圖切換 ══
+function switchView(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.view===id));
+  document.getElementById('v-'+id).classList.add('active');
+  if(id==='list')renderList();
+  if(id==='export')renderExport();
+}
+
+// ══ 總覽 ══
+function renderList(){
+  const all=getAllData();
+  const el=document.getElementById('list-body');
+  const keys=Object.keys(all).map(Number).sort((a,b)=>a-b);
+  if(!keys.length){el.innerHTML='<div class="empty">尚無任何評語紀錄。<br><span style="font-size:12px">請先在「輸入」頁面生成並儲存評語。</span></div>';return;}
+  el.innerHTML=keys.map(c=>{
+    const seats=Object.keys(all[c]).sort((a,b)=>+a-+b);
+    return `<div style="margin-bottom:20px">
+      <div class="list-class-hd">六年 ${c} 班（${seats.length} 位）</div>
+      ${seats.map(s=>{
+        const d=all[c][s];const cc=(d.comment||'').replace(/\s/g,'').length;
+        return `<div class="stu-card">
+          <div class="stu-num">${s}</div>
+          <div style="flex:1">
+            <div class="stu-traits">特質：${d.traits||'—'}</div>
+            <div class="stu-comment">${d.comment||'—'}</div>
+            <div class="stu-cc">${cc} 字</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }).join('');
+}
+
+// ══ 匯出 ══
+function renderExport(){
+  const all=getAllData();
+  const total=Object.values(all).reduce((s,v)=>s+Object.keys(v).length,0);
+  const clsKeys=Object.keys(all).map(Number).sort((a,b)=>a-b);
+  const el=document.getElementById('export-body');
+
+  if(!clsKeys.length){
+    el.innerHTML=`<div class="card"><div class="empty">尚無評語資料可匯出。<br><span style="font-size:12px">請先在「輸入」頁面生成並儲存評語。</span></div></div>
+    <div class="card">
+      <div class="card-label">☁ 雲端備份與還原</div>
+      <div class="backup-grid">
+        <button class="backup-btn bk-load" onclick="triggerJsonImport()">
+          <div class="bk-icon">📂</div>
+          <div class="bk-ttl">從備份還原</div>
+          <div class="bk-sub">匯入 .json 備份檔</div>
+        </button>
+        <button class="backup-btn bk-copy" onclick="pasteFromClipboard()">
+          <div class="bk-icon">📋</div>
+          <div class="bk-ttl">從剪貼簿貼上</div>
+          <div class="bk-sub">貼上 JSON 資料</div>
+        </button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML=`
+    <div class="stats-grid">
+      <div class="stat-box" style="background:var(--gl);border-color:var(--gm)">
+        <div style="font-size:11px;color:var(--t2)">已儲存班級數</div>
+        <div class="sv" style="color:var(--g)">${clsKeys.length}</div>
+      </div>
+      <div class="stat-box" style="background:var(--bl);border-color:var(--bm)">
+        <div style="font-size:11px;color:var(--t2)">已儲存學生總數</div>
+        <div class="sv" style="color:var(--b)">${total}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">選擇匯出範圍</div>
+      <div class="exp-cls-wrap">
+        <button class="exp-cls-btn${exportCls===0?' active':''}" onclick="setExportCls(0)">全部班級（${clsKeys.length}班）</button>
+        ${clsKeys.map(c=>`<button class="exp-cls-btn${exportCls===c?' active':''}" onclick="setExportCls(${c})">${c}班（${Object.keys(all[c]).length}人）</button>`).join('')}
+      </div>
+    </div>
+
+    <div class="exp-grid">
+      <div class="exp-btn exp-ej" onclick="doExcelExport()">
+        <div class="exp-icon">📊</div>
+        <div class="exp-ttl">匯出 Excel</div>
+        <div class="exp-sub" style="color:var(--g)">.xlsx 試算表格式</div>
+        <div style="font-size:10px;color:var(--t2);margin-bottom:8px">含座號、特質、評語、字數</div>
+        <div class="exp-dl" id="xl-dl" style="background:var(--gm);color:var(--gd)">點擊下載</div>
+      </div>
+      <div class="exp-btn exp-ew" onclick="doWordExport()">
+        <div class="exp-icon">📝</div>
+        <div class="exp-ttl">匯出 Word</div>
+        <div class="exp-sub" style="color:var(--b)">.doc 文件格式</div>
+        <div style="font-size:10px;color:var(--t2);margin-bottom:8px">含班級表格與評語排版</div>
+        <div class="exp-dl" id="wd-dl" style="background:var(--bm);color:var(--bd3)">點擊下載</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">☁ 雲端備份與還原</div>
+      <div style="font-size:11.5px;color:var(--t2);line-height:1.6;margin-bottom:12px">
+        將所有評語資料備份為 JSON 檔，可上傳至 Google 雲端硬碟、Dropbox 等服務，或傳給其他老師還原使用。
+      </div>
+      <div class="backup-grid">
+        <button class="backup-btn bk-save" onclick="doJsonBackup()">
+          <div class="bk-icon">💾</div>
+          <div class="bk-ttl">備份為 JSON</div>
+          <div class="bk-sub">下載 .json 備份檔</div>
+        </button>
+        <button class="backup-btn bk-load" onclick="triggerJsonImport()">
+          <div class="bk-icon">📂</div>
+          <div class="bk-ttl">從備份還原</div>
+          <div class="bk-sub">匯入 .json 備份檔</div>
+        </button>
+        <button class="backup-btn bk-copy" onclick="copyAllDataToClipboard()">
+          <div class="bk-icon">📋</div>
+          <div class="bk-ttl">複製到剪貼簿</div>
+          <div class="bk-sub">複製 JSON 資料</div>
+        </button>
+        <button class="backup-btn bk-clear" onclick="confirmClearAll()">
+          <div class="bk-icon">🗑</div>
+          <div class="bk-ttl">清除所有資料</div>
+          <div class="bk-sub">⚠ 無法復原</div>
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">格式說明</div>
+      <div style="margin-bottom:8px">
+        <div class="fmt-note"><b>📊 Excel 格式</b>：每個班級獨立工作表，欄位含座號、學生特質、評語、字數，字數超出範圍以橙色標示，方便篩選與修改。</div>
+      </div>
+      <div style="margin-bottom:8px">
+        <div class="fmt-note"><b>📝 Word 格式</b>：每班一個表格區塊，標楷體排版，奇偶行底色交替，字數不足30或超過50字會以不同顏色標示，適合直接列印填報。</div>
+      </div>
+      <div>
+        <div class="fmt-note"><b>☁ JSON 備份</b>：包含所有班級、座號、特質與評語的完整備份，可跨裝置還原，建議定期備份至雲端硬碟。</div>
+      </div>
+    </div>
+  `;
+}
+
+function setExportCls(c){
+  exportCls=c;
+  renderExport();
+}
+
+function doExcelExport(){
+  const all=getAllData();
+  const tgt=exportCls;
+  const wb=XLSX.utils.book_new();
+  const classes=tgt===0?Object.keys(all).map(Number).sort((a,b)=>a-b):[tgt];
+  classes.forEach(c=>{
+    if(!all[c])return;
+    const rows=[['座號','學生特質','評語','字數']];
+    Object.keys(all[c]).sort((a,b)=>+a-+b).forEach(s=>{
+      const d=all[c][s];
+      rows.push([+s,d.traits||'',d.comment||'',(d.comment||'').replace(/\s/g,'').length]);
+    });
+    const ws=XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols']=[{wch:6},{wch:28},{wch:52},{wch:6}];
+    XLSX.utils.book_append_sheet(wb,ws,`六年${c}班`);
+  });
+  XLSX.writeFile(wb,tgt===0?'六年級學生評語_全部班級.xlsx':`六年${tgt}班_學生評語.xlsx`);
+  const dl=document.getElementById('xl-dl');
+  if(dl){dl.textContent='✓ 下載中！';dl.style.background='#97C459';setTimeout(()=>{dl.textContent='點擊下載';dl.style.background='var(--gm)'},3000);}
+  showToast('📊 Excel 下載中');
+}
+
+function doWordExport(){
+  const all=getAllData();
+  const tgt=exportCls;
+  const classes=tgt===0?Object.keys(all).map(Number).sort((a,b)=>a-b):[tgt];
+  let body='';
+  classes.forEach(c=>{
+    if(!all[c])return;
+    const seats=Object.keys(all[c]).sort((a,b)=>+a-+b);
+    body+=`<h2 style="font-size:16pt;color:#27500A;border-bottom:2px solid #97C459;padding-bottom:4pt;margin-top:24pt;">六年 ${c} 班（共 ${seats.length} 位同學）</h2>
+    <table border="1" cellspacing="0" cellpadding="6" style="width:100%;border-collapse:collapse;font-size:11pt;margin-bottom:16pt;">
+      <thead><tr style="background:#EAF3DE;">
+        <th style="width:40pt;text-align:center;color:#27500A;">座號</th>
+        <th style="width:100pt;color:#27500A;">學生特質</th>
+        <th style="color:#27500A;">評語</th>
+        <th style="width:36pt;text-align:center;color:#27500A;">字數</th>
+      </tr></thead><tbody>`;
+    seats.forEach((s,i)=>{
+      const d=all[c][s];const cc=(d.comment||'').replace(/\s/g,'').length;
+      const bg=i%2===0?'#ffffff':'#f7fbf2';
+      body+=`<tr style="background:${bg};"><td style="text-align:center;">${s}</td><td>${d.traits||''}</td><td>${d.comment||''}</td><td style="text-align:center;color:${cc>=30&&cc<=50?'#27500A':'#BA7517'};">${cc}</td></tr>`;
+    });
+    body+='</tbody></table>';
+  });
+  const html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+  <head><meta charset="utf-8"/><title>六年級學生評語</title>
+  <style>body{font-family:"標楷體","DFKai-SB",serif;font-size:12pt;margin:2cm;}h1{font-size:18pt;color:#173404;text-align:center;margin-bottom:8pt;}p.sub{text-align:center;color:#5F5E5A;font-size:10pt;margin-bottom:24pt;}table{border-color:#C0DD97;}td,th{border:1px solid #C0DD97;padding:5pt 7pt;vertical-align:top;}</style>
+  </head><body>
+  <h1>六年級學生評語總表</h1>
+  <p class="sub">匯出日期：${new Date().toLocaleDateString('zh-TW')}</p>${body}</body></html>`;
+  const blob=new Blob(['\uFEFF'+html],{type:'application/msword;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  a.download=tgt===0?'六年級學生評語_全部班級.doc':`六年${tgt}班_學生評語.doc`;
+  a.click();URL.revokeObjectURL(url);
+  const dl=document.getElementById('wd-dl');
+  if(dl){dl.textContent='✓ 下載中！';dl.style.background='#85B7EB';setTimeout(()=>{dl.textContent='點擊下載';dl.style.background='var(--bm)'},3000);}
+  showToast('📝 Word 下載中');
+}
+
+// ══ JSON 備份 ══
+function doJsonBackup(){
+  const all=getAllData();
+  const payload={
+    version:1,
+    exportedAt:new Date().toISOString(),
+    exportedBy:'六年級學生評語產生器',
+    data:all
+  };
+  const json=JSON.stringify(payload,null,2);
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;
+  const date=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'2-digit',day:'2-digit'}).replace(/\//g,'');
+  a.download=`六年級學生評語備份_${date}.json`;
+  a.click();URL.revokeObjectURL(url);
+  showToast('💾 JSON 備份已下載');
+}
+
+function triggerJsonImport(){
+  document.getElementById('json-file-input').click();
+}
+
+function handleJsonImport(event){
+  const file=event.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const raw=JSON.parse(e.target.result);
+      // 支援直接資料格式或含 version 的格式
+      const incoming=raw.data||raw;
+      // 計算將匯入幾筆
+      let count=0;
+      Object.values(incoming).forEach(cls=>count+=Object.keys(cls).length);
+      showConfirm(
+        '確認匯入備份',
+        `備份檔案中包含 ${count} 位學生的評語資料。\n匯入後將與現有資料合併（相同座號會被覆蓋）。確定要繼續嗎？`,
+        ()=>{
+          CLASSES.forEach(c=>{
+            if(!incoming[c]&&!incoming[String(c)])return;
+            const clsData=incoming[c]||incoming[String(c)];
+            SEATS.forEach(s=>{
+              const d=clsData[s]||clsData[String(s)];
+              if(d)setStudent(c,s,d);
+            });
+          });
+          showToast(`✓ 成功匯入 ${count} 位學生資料`);
+          loadStudent(curCls,curSeat);
+          renderExport();
+        }
+      );
+    }catch(err){
+      showToast('⚠ JSON 格式錯誤，請確認檔案內容');
+    }
+  };
+  reader.readAsText(file,'utf-8');
+  event.target.value=''; // reset
+}
+
+function copyAllDataToClipboard(){
+  const all=getAllData();
+  const payload={version:1,exportedAt:new Date().toISOString(),exportedBy:'六年級學生評語產生器',data:all};
+  navigator.clipboard.writeText(JSON.stringify(payload,null,2))
+    .then(()=>showToast('📋 資料已複製到剪貼簿'))
+    .catch(()=>showToast('⚠ 無法存取剪貼簿，請嘗試下載備份'));
+}
+
+function pasteFromClipboard(){
+  navigator.clipboard.readText()
+    .then(text=>{
+      try{
+        const raw=JSON.parse(text);
+        const incoming=raw.data||raw;
+        let count=0;
+        Object.values(incoming).forEach(cls=>count+=Object.keys(cls).length);
+        showConfirm(
+          '確認從剪貼簿匯入',
+          `剪貼簿中包含 ${count} 位學生的評語資料，確定匯入嗎？`,
+          ()=>{
+            CLASSES.forEach(c=>{
+              const clsData=incoming[c]||incoming[String(c)];
+              if(!clsData)return;
+              SEATS.forEach(s=>{
+                const d=clsData[s]||clsData[String(s)];
+                if(d)setStudent(c,s,d);
+              });
+            });
+            showToast(`✓ 成功匯入 ${count} 位學生資料`);
+            loadStudent(curCls,curSeat);
+            renderExport();
+          }
+        );
+      }catch{showToast('⚠ 剪貼簿內容不是有效的 JSON 格式');}
+    })
+    .catch(()=>showToast('⚠ 無法讀取剪貼簿'));
+}
+
+function confirmClearAll(){
+  showConfirm(
+    '⚠ 清除所有資料',
+    '這將刪除本機儲存的所有班級評語資料，且無法復原。\n\n建議先備份 JSON 後再執行此操作。',
+    ()=>{
+      CLASSES.forEach(c=>SEATS.forEach(s=>localStorage.removeItem(SK(c,s))));
+      loadStudent(curCls,curSeat);
+      renderExport();
+      showToast('🗑 所有資料已清除');
+    }
+  );
+}
+
+// ══ Toast 通知 ══
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
+
+// ══ 確認對話框 ══
+function showConfirm(title,msg,onOk){
+  document.getElementById('confirm-title').textContent=title;
+  document.getElementById('confirm-msg').style.whiteSpace='pre-wrap';
+  document.getElementById('confirm-msg').textContent=msg;
+  confirmCallback=onOk;
+  document.getElementById('confirm-overlay').classList.add('show');
+}
+function closeConfirm(){
+  document.getElementById('confirm-overlay').classList.remove('show');
+  confirmCallback=null;
+}
+document.getElementById('confirm-ok-btn').onclick=function(){
+  closeConfirm();
+  if(confirmCallback)confirmCallback();
+};
+document.getElementById('confirm-overlay').addEventListener('click',function(e){
+  if(e.target===this)closeConfirm();
+});
+
+// ══ QR ══
+function setQR(){
+  const url=window.location.href;
+  document.getElementById('qr-url').textContent=url;
+  document.getElementById('qr-img').src=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&bgcolor=ffffff&color=27500A`;
+}
+function copyUrl(){
+  navigator.clipboard.writeText(window.location.href).then(()=>showToast('✓ 已複製網址'));
+}
+</script>
+</body>
+</html>
